@@ -20,25 +20,34 @@ This project is built for personal use and experimentation, prioritizing clarity
 
 ### Setup Script (recommended)
 
-[`scripts/mesh_setup.py`](scripts/mesh_setup.py) automates the full setup: clones the four MeshSuite repos, runs `uv sync` with the right extras, walks through an interactive interview, writes each project's `config.json`, and optionally renders deploy artifacts (systemd units, nginx config, and a deploy guide) with best-guess install paths for your OS.
+[`scripts/mesh_setup.py`](scripts/mesh_setup.py) sets up MeshSuite on this machine. It clones the collector, mesh-link and the readers you pick, installs their packages, and writes each project's `config.json`. On a Linux machine it can also render a deploy guide: systemd units and an nginx file filled in for this install, with the steps to install them. Run it again and it's a menu: add a component, change settings, render the deploy guide, or check the setup.
 
-**One-line bootstrap** — download and run in an empty directory:
+It needs [uv](https://docs.astral.sh/uv/) and git. uv brings the Python and libraries the script runs on.
+
+**From nothing**, in the folder MeshSuite should go in:
 
 ```
-python3 <(curl -s https://raw.githubusercontent.com/epohs/mesh-collector/main/scripts/mesh_setup.py)
+uv run https://raw.githubusercontent.com/epohs/mesh-collector/main/scripts/mesh_setup.py
 ```
 
-Or clone the collector and run from its checkout:
+**From a clone of the collector:**
 
 ```
 git clone https://github.com/epohs/mesh-collector.git
 cd mesh-collector
-python3 scripts/mesh_setup.py
+uv run scripts/mesh_setup.py
 ```
 
-**What it is not:** `mesh_setup.py` is a setup interview, not a service manager, updater, uninstaller, or health check. It never writes to `/etc`, never runs `systemctl`, and — with one narrow, documented exception (a single `.gitignore` line for the `uv.toml` override) — never edits a tracked file. It has no non-interactive mode; the interview is the product.
+How it works:
 
-After setup, see the summary for the next action — either `uv run scripts/run_collector.py` for interactive use or `deploy-guide/README.md` for persistent deployment.
+- **It asks everything first**, shows the whole plan, and changes nothing until you say Go ahead. Esc goes back a question. `--dry-run` stops at the plan.
+- **Each project gets its own folder, side by side, unless you choose otherwise.** Any of them can go somewhere else, and the deploy guide and the commands it suggests use the paths you chose. The collector and console look for mesh-link at `../mesh-link`, so when mesh-link lives elsewhere, setup puts a symlink there.
+- **It writes only what differs from each project's defaults**, and leaves settings it doesn't ask about as they are. Anything it replaces is backed up first, in `~/.local/state/mesh-setup/backups/`, beside a log of each run.
+- **A run that stops partway is finished by running it again.** What's done is skipped, and nothing is left half-written.
+- **It never writes to `/etc`, runs `systemctl` or `sudo`, or edits a file git tracks.** Packages install from each project's `uv.lock` as committed. The deploy guide, in `scripts/deploy-guide/README.md`, has the install steps for you to run.
+- **`--check` is read-only.** It looks over the checkouts, configs and permissions, and offers to see whether your node answers. `--help` lists the other options.
+
+After setup, the last lines say what to run next: the commands to start each part, or the deploy guide.
 
 ---
 
