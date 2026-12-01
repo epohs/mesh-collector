@@ -117,7 +117,11 @@ If both run on the same host under systemd, give the collector unit `After=mesht
 
 Set `CONNECTION_MODE` to `ble` and `BLE_ADDRESS` to the node's address or its advertised name. `meshtastic --ble-scan` lists what is in range. .
 
-Pair the host with the node before the first run. The collector cannot answer a PIN prompt, and an unpaired node fails with the library's own message about the `bluetooth` group and the PIN — which on Linux is also the hint worth taking literally: the user running the collector needs to be in `bluetooth` and able to reach BlueZ over DBus.
+Pair the host with the node before the first run. The collector cannot answer a PIN prompt, and an unpaired node fails with the library's own message about the `bluetooth` group and the PIN. On Linux the user running the collector has to be able to reach BlueZ over D-Bus. Debian 13 and Raspberry Pi OS on it allow every local user by default, so no group change is needed there; if `bluetoothctl show` fails for that user, adding them to `bluetooth` is the fix.
+
+On Linux, pair with `bluetoothctl`: `agent KeyboardOnly`, `default-agent`, then `scan le`. Leave the scan running until the node appears, and run `pair <address>` in that same session, because BlueZ forgets a scanned device within seconds of the scan stopping. Then `trust <address>` and `disconnect <address>`, so the node is free for the collector.
+
+If `bluetoothctl show` reports `PowerState: off-blocked`, an rfkill block has switched the adapter off, and it comes back on every boot. `sudo rfkill unblock bluetooth` lifts it; where the `rfkill` command isn't installed, `echo 0 | sudo tee /sys/class/rfkill/rfkill0/soft` does the same.
 
 **A node serves either serial or BLE, not both.**
 

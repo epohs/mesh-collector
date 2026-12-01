@@ -26,9 +26,10 @@ Type=simple
 #
 #   ble:
 #     After=bluetooth.service
-#   And the User below has to be in the `bluetooth` group and able to reach
-#   BlueZ over DBus. Pair the node before the first run — this process cannot
-#   answer a PIN prompt.
+#   And the User below has to be able to reach BlueZ over D-Bus. Debian 13 and
+#   Raspberry Pi OS allow every local user by default; elsewhere that can mean
+#   the `bluetooth` group. Pair the node before the first run — this process
+#   cannot answer a PIN prompt.
 #
 #   Restart= below is still the reconnect policy for serial and TCP, and on BLE
 #   it is now the second line rather than the first: a dropped BLE link is

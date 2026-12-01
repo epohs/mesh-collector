@@ -672,6 +672,33 @@ def in_group(user: str, group_name: str) -> bool | None:
   return user in entry.gr_mem or user_entry.pw_gid == entry.gr_gid
 
 
+MAC_ADDRESS = re.compile(r"^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$")
+
+
+def bluetooth_state(address: str) -> tuple[bool, str]:
+  """(fine, what was found) for this computer's Bluetooth, asked of BlueZ itself rather than inferred
+  from group membership: Debian 13 lets every user reach BlueZ with no group, and an rfkill block
+  (which once left a Pi's adapter off at every boot) is invisible to a group check. Read-only."""
+  shown = run(["bluetoothctl", "show"], timeout=10)
+  said = shown.stdout or ""
+  if shown.returncode == 127:
+    return False, "bluetoothctl isn't installed, so BlueZ probably isn't either: sudo apt install bluez."
+  if shown.returncode != 0 or "Controller" not in said:
+    return False, (f"BlueZ didn't describe an adapter ({last_words(shown)}). If this computer has one, "
+                   "this user may need the bluetooth group: sudo usermod -aG bluetooth $USER.")
+  if "off-blocked" in said:
+    return False, ("Bluetooth is switched off by an rfkill block, which comes back every boot: "
+                   "sudo rfkill unblock bluetooth. The collector's README has the fix without rfkill.")
+  if "Powered: yes" not in said:
+    return False, "The Bluetooth adapter is off: bluetoothctl power on."
+  if not MAC_ADDRESS.match(address):
+    return True, "Bluetooth is on."
+  if "Paired: yes" not in run(["bluetoothctl", "info", address], timeout=10).stdout:
+    return False, (f"Bluetooth is on, but {address} isn't paired with this computer. The collector's README "
+                   "has the bluetoothctl steps.")
+  return True, f"Bluetooth is on, and {address} is paired."
+
+
 
 # ── Remembered state, and the run's log ───────────────────────────────────────
 
@@ -1426,16 +1453,21 @@ def render_guide_readme(answers: dict, nginx: tuple[Path, Path | None]) -> str:
     add(f"{step}. **Check the daemon.** The collector reaches `meshtasticd` over TCP, at "
         f"`{answers['tcp_host']}:{answers['tcp_port']}`, so it needs no device permissions. Make sure the daemon is up:")
     shell("systemctl status meshtasticd")
+  elif mode == "ble":
+    add(f"{step}. **Check Bluetooth.** `{user}` has to be able to reach BlueZ. Debian 13 allows every user, "
+        "so this should describe an adapter with `Powered: yes`:")
+    shell(f"sudo -u {user} bluetoothctl show")
+    add(f"   If it fails, add `{user}` to `bluetooth`, then log out and back in. `PowerState: off-blocked` "
+        "is an rfkill block instead: `sudo rfkill unblock bluetooth`.")
+    add("   Pair the node before the first run: the collector can't answer a PIN prompt. The collector's "
+        "README has the bluetoothctl steps.")
+    add("")
   else:
-    needed = "bluetooth" if mode == "ble" else "dialout"
-    what = "reach the Bluetooth stack" if mode == "ble" else f"open `{answers['serial_port']}`"
-    add(f"{step}. **Check permissions.** `{user}` has to be able to {what}, which takes the `{needed}` group:")
+    add(f"{step}. **Check permissions.** `{user}` has to be able to open `{answers['serial_port']}`, which "
+        "takes the `dialout` group:")
     shell(f"id -nG {user}")
-    add(f"   If `{needed}` isn't listed, add it, then log out and back in:")
-    shell(f"sudo usermod -aG {needed} {user}")
-    if mode == "ble":
-      add("   Pair the node before the first run: the collector can't answer a PIN prompt.")
-      add("")
+    add("   If `dialout` isn't listed, add it, then log out and back in:")
+    shell(f"sudo usermod -aG dialout {user}")
   step += 1
 
   add(f"{step}. **Install the units.**")
@@ -2563,8 +2595,10 @@ def checks(suite: Suite, answers: dict) -> tuple[list[tuple[bool, str]], bool]:
     except (ValueError, OverflowError):   # a hand-edited host or port that can't be one
       reachable = False
       add(False, f"{where} isn't an address that can be reached. Change settings › Radio link.")
-  elif IS_LINUX and in_group(user, "bluetooth") is False:
-    add(False, f"{user} isn't in the bluetooth group: sudo usermod -aG bluetooth {user}, then log out and in.")
+  elif mode == "ble" and IS_LINUX:
+    fine, text = bluetooth_state(answers["ble_address"])
+    reachable = reachable and fine
+    add(fine, text)
 
   if IS_LINUX and suite["console"].here and in_group(getpass.getuser(), "systemd-journal") is False \
       and in_group(getpass.getuser(), "adm") is False:
