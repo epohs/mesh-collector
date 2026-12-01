@@ -21,7 +21,7 @@ from meshtastic.protobuf import config_pb2, mesh_pb2, portnums_pb2
 from meshtastic.serial_interface import SerialInterface
 from pubsub import pub
 
-from mesh_collector import logfmt, selflog, transport
+from mesh_collector import bluez, logfmt, selflog, transport
 from mesh_collector.config import Config
 from mesh_collector.db import Storage
 from mesh_collector.transport import BLE, TCP
@@ -690,6 +690,17 @@ class MeshtasticCollector:
       return TCPInterface(**self.transport.kwargs)
 
     if self.transport.mode == BLE:
+      # Before the scan, on every open — the first one and every reconnect. A
+      # link left behind by an earlier process (or by an interface this one
+      # abandoned) hides the node from that scan; see bluez.py.
+      released = bluez.release_stale_link(self.transport.kwargs["address"])
+      if released:
+        logging.warning(
+          "BlueZ was still connected to %s for a client that is gone; "
+          "disconnected it so the node can be found",
+          released,
+        )
+
       from meshtastic.ble_interface import BLEInterface
       return BLEInterface(**self.transport.kwargs)
 

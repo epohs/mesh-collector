@@ -129,6 +129,8 @@ So the collector supervises the link itself, and attempts to reconnect when it c
 
 **Packets that arrived while the link was down are gone**. The missing time period while BLE was down is noted with a single line in the journal.
 
+On Linux, a collector that exits without closing its link (a crash, a forced stop, or the restart after a node swap) leaves BlueZ still connected to the node, and a connected node stops advertising, so the next collector can't find it. Before every connect, the collector asks BlueZ whether it is still holding the node and disconnects it if so, logging a warning when it does.
+
 #### Watching for a link that goes quiet
 
 `LIVENESS_TIMEOUT` is off (`0`) by default and can stay that way for serial, where a disconnect is noticed immediately. It is there for TCP over a network that can disappear without closing the socket: after that many seconds of hearing nothing at all, the collector sends a heartbeat, and a failure exits so the service manager restarts it. The library eventually notices such a link on its own — this only makes it prompt.
