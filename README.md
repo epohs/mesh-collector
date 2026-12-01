@@ -192,7 +192,7 @@ Messages the collector sends are written to the archive by the send path itself,
      The collector half is below. README.md:107 ties the deploy directory to both projects
      and needs splitting; README.md:111's "two systemd services" is now one per project. -->
 
-On my local network, this project runs on a [Raspberry Pi](https://www.raspberrypi.com/). My Meshtastic device is connected directly to the Pi via a USB-C cable. The Pi is responsible for both collecting data from the node and for serving the web dashboard.
+On my local network, this project runs on a [Raspberry Pi](https://www.raspberrypi.com/). My Meshtastic device connects to the Pi over Bluetooth, so it can sit where its antenna works best rather than next to the Pi. The Pi is responsible for both collecting data from the node and for serving the web dashboard.
 
 <!-- TODO(seam): the last clause of the line above ("and for serving the web dashboard")
      is only true if RxOnly is also installed. -->
