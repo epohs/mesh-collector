@@ -131,6 +131,12 @@ So the collector supervises the link itself, and attempts to reconnect when it c
 
 On Linux, a collector that exits without closing its link (a crash, a forced stop, or the restart after a node swap) leaves BlueZ still connected to the node, and a connected node stops advertising, so the next collector can't find it. Before every connect, the collector asks BlueZ whether it is still holding the node and disconnects it if so, logging a warning when it does.
 
+#### Moving the archive to a different node
+
+When the collector connects to a node other than the one the archive belongs to, it logs `Device swap detected`, records the new node, and restarts itself once. Direct messages are shown for the archive's current node, so the old node's DMs drop out of the readers; the rows stay in the archive.
+
+**The archive keys channels by slot, not by name.** Before the swap, make sure the new node has the same channels in the same slots as the old one. If a slot holds a different channel, every message already archived in that slot is relabeled with the new name, and the collector logs a warning naming both.
+
 #### Watching for a link that goes quiet
 
 `LIVENESS_TIMEOUT` is off (`0`) by default and can stay that way for serial, where a disconnect is noticed immediately. It is there for TCP over a network that can disappear without closing the socket: after that many seconds of hearing nothing at all, the collector sends a heartbeat, and a failure exits so the service manager restarts it. The library eventually notices such a link on its own — this only makes it prompt.

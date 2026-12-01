@@ -3279,6 +3279,27 @@ class MeshtasticCollector:
           else:
             name = f"Channel {idx}"
 
+        # **The archive keys channels by slot, not by name**, so a slot that now
+        # holds a different channel relabels every message already stored in it.
+        # Sometimes that is a rename someone meant, so this warns rather than
+        # refuses — but a swap to a node with its channels in another order does
+        # the same thing silently, and on 2026-12-01 it was one unchecked swap
+        # away from filing a channel's whole history under a channel it never
+        # carried. Checked before the write, which is what replaces the old name.
+        archived_name = self.storage.get_channel_name(idx)
+        if archived_name is not None and archived_name != name:
+          logging.warning(
+            "Channel %s was %r in the archive and is %r on this radio. Every "
+            "message already archived on channel %s now shows as %r. If the "
+            "radio's channels are in a different order than the archive's, "
+            "reorder them on the radio and restart.",
+            idx,
+            archived_name,
+            name,
+            idx,
+            name,
+          )
+
         logging.info("Tracking channel: index=%s name=%s", idx, name)
         self.storage.upsert_channel(idx, name)
         landed += 1

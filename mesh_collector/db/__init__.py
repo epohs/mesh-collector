@@ -380,6 +380,22 @@ class Storage:
 
 
 
+  def get_channel_name(self, channel_index: int) -> Optional[str]:
+    """The name the archive has for a channel index, or None if it has no row.
+
+    Returns None after close() for the reason get_meta gives.
+    """
+    with self._lock:
+      if self.conn is None:
+        return None
+      row = self.conn.execute(
+        "SELECT name FROM channels WHERE channel_index = ?", (channel_index,)
+      ).fetchone()
+      return row["name"] if row else None
+
+
+
+
   def upsert_channel(self, channel_index: int, name: str) -> None:
     """Insert or update a channel.
 
