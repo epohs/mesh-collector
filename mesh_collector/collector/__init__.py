@@ -471,6 +471,9 @@ class MeshtasticCollector:
     self._ble_disconnected = False
     # Reopened links, for the one line at shutdown that answers "did it hold?".
     self._reconnect_count = 0
+    # Future last_seen stamps _merge_node_data refused, counted so the initial
+    # sync can report them in one line instead of one per node.
+    self._future_last_seen = 0
     self.local_node_id: Optional[str] = None
     self.tracked_channels: list[int] = self._tracked_channel_indexes()
 
@@ -2495,6 +2498,17 @@ class MeshtasticCollector:
       "" if inserted == 1 else "s",
     )
 
+    # The radio's clock is wrong, or was when it wrote its cache. Said once, as
+    # a count, because the sync is quiet per node on purpose.
+    if self._future_last_seen:
+      logging.warning(
+        "Ignored a future last-heard time for %d node%s in the device cache; "
+        "the radio's clock was ahead of ours when it heard them",
+        self._future_last_seen,
+        "" if self._future_last_seen == 1 else "s",
+      )
+      self._future_last_seen = 0
+
 
 
 
@@ -3003,12 +3017,30 @@ class MeshtasticCollector:
     # roll back what a live packet already recorded. A write with no time
     # signal keeps the existing stamp; only a brand-new row with no signal
     # at all falls back to the wall clock.
+    #
+    # **A stamp from the future is not believed, on either side of the max().**
+    # The device cache's lastHeard was written by the radio's own clock, and a
+    # radio that has run without a time source can be a day fast: on 2026-12-01 a
+    # newly attached node's cache put 78 nodes a day ahead. max() then let those
+    # stamps beat every real packet until the wall clock caught up — so a future
+    # value already in the row is discarded too, which is what lets those rows
+    # heal on the next write instead of the next day. RX_TIME_TOLERANCE is the
+    # same allowance the receive path gives a radio's clock.
+    now = int(time.time())
+    latest_believable = now + int(Config.get("RX_TIME_TOLERANCE", 0))
+
     incoming = new_data.get("last_seen")
     current = existing.get("last_seen")
+    if incoming and incoming > latest_believable:
+      self._future_last_seen += 1
+      incoming = None
+    if current and current > latest_believable:
+      current = None
+
     if incoming and current:
       merged["last_seen"] = max(current, incoming)
     else:
-      merged["last_seen"] = incoming or current or int(time.time())
+      merged["last_seen"] = incoming or current or now
     return merged
 
 
